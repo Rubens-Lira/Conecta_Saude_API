@@ -5,8 +5,8 @@ import { InjectModel } from "@nestjs/sequelize";
 import { PersonModel } from "../models/person.model.js";
 import { PersonMapper } from "../mappers/person.mapper.js";
 import { PaginationResult } from "../../../../shared/domain/pagination.js";
-import { Op, WhereOptions } from "sequelize";
-import { NotFoundDomainException } from "../../../../shared/exceptions/domain.exception.js";
+import { Op, UniqueConstraintError, WhereOptions } from "sequelize";
+import { ConflictDomainException, NotFoundDomainException, ValidationDomainException } from "../../../../shared/exceptions/domain-erros.js";
 
 @Injectable()
 export class SequelizePersonRepository implements PersonRepositoryPort {
@@ -16,13 +16,17 @@ export class SequelizePersonRepository implements PersonRepositoryPort {
   ) { }
 
   async save(person: CreatePersonProps): Promise<Person> {
-    const created = await this.personModel.create({
-      id: person.id,
-      name: person.name,
-      birthDate: person.birthDate
-    });
+    try {
+      const created = await this.personModel.create({
+        id: person.id,
+        name: person.name,
+        birthDate: person.birthDate
+      });
 
-    return PersonMapper.toDomain(created);
+      return PersonMapper.toDomain(created);
+    } catch (error) {
+      this.mapPersistenceError(error);
+    }
   }
 
   async findById(id: string): Promise<Person | null> {
@@ -63,24 +67,38 @@ export class SequelizePersonRepository implements PersonRepositoryPort {
     };
   }
 
-  async update(person: UpdatePersonProps): Promise<Person | null> {
-    const [affectedCount] = await this.personModel.update(
-      {
+  async update(person: Person): Promise<Person | null> {
+    try {
+      const record = await this.personModel.findByPk(person.id);
+      if (!record) {
+        return null;
+      }
+
+      await record.update({
         name: person.name,
-        birthDate: person.birthDate
-      },
-      { where: { id: person.id } }
-    );
+        birthDate: person.birthDate,
+      });
 
-    if (affectedCount === 0) {
-      throw new NotFoundDomainException(`Person with id ${person.id} not found.`);
+      return PersonMapper.toDomain(record);
+    } catch (error) {
+      this.mapPersistenceError(error); // : never
+    }
+  }
+
+
+  private mapPersistenceError(error: unknown): never {
+    const pgCode =
+      (error as { parent?: { code?: string }; original?: { code?: string } })?.parent?.code ??
+      (error as { original?: { code?: string } })?.original?.code;
+
+    if (error instanceof UniqueConstraintError || pgCode === '23505') {
+      throw new ConflictDomainException('Record already exists', { cause: error });
     }
 
-    const updated = await this.personModel.findByPk(person.id);
-    if (updated) {
-      throw new NotFoundDomainException(`Person with id ${person.id} not found after update.`);
+    if (pgCode === '23503' || pgCode === '23502') {
+      throw new ValidationDomainException('Invalid persistence data', { cause: error });
     }
 
-    return updated ? PersonMapper.toDomain(updated) : null;
+    throw error;
   }
 }

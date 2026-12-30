@@ -1,4 +1,4 @@
-import { NotFoundDomainException } from "../../../../shared/exceptions/domain.exception.js";
+import { NotFoundDomainException } from "../../../../shared/exceptions/domain-erros.js";
 import { Person } from "../../domain/entities/person.entity.js";
 import { PersonRepositoryPort } from "../../domain/repositories/person.repository.port.js";
 
