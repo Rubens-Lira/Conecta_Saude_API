@@ -1,12 +1,12 @@
 import { Injectable } from "@nestjs/common";
 import { ListPersonQuery, PersonRepositoryPort } from "../../domain/repositories/person.repository.port.js";
-import { CreatePersonProps, Person, UpdatePersonProps } from "../../domain/entities/person.entity.js";
+import { CreatePersonProps, Person } from "../../domain/entities/person.entity.js";
 import { InjectModel } from "@nestjs/sequelize";
 import { PersonModel } from "../models/person.model.js";
 import { PersonMapper } from "../mappers/person.mapper.js";
 import { PaginationResult } from "../../../../shared/domain/pagination.js";
 import { Op, UniqueConstraintError, WhereOptions } from "sequelize";
-import { ConflictDomainException, NotFoundDomainException, ValidationDomainException } from "../../../../shared/exceptions/domain-erros.js";
+import { ConflictDomainException, ValidationDomainException } from "../../../../shared/exceptions/domain-errors.js";
 
 @Injectable()
 export class SequelizePersonRepository implements PersonRepositoryPort {
@@ -73,7 +73,6 @@ export class SequelizePersonRepository implements PersonRepositoryPort {
       if (!record) {
         return null;
       }
-
       await record.update({
         name: person.name,
         birthDate: person.birthDate,
@@ -81,7 +80,7 @@ export class SequelizePersonRepository implements PersonRepositoryPort {
 
       return PersonMapper.toDomain(record);
     } catch (error) {
-      this.mapPersistenceError(error); // : never
+      this.mapPersistenceError(error);
     }
   }
 

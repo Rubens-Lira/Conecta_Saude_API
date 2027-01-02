@@ -1,4 +1,4 @@
-import { NotFoundDomainException } from "../../../../shared/exceptions/domain-erros.js";
+import { NotFoundDomainException } from "../../../../shared/exceptions/domain-errors.js";
 import type { Person, UpdatePersonProps } from "../../domain/entities/person.entity.js";
 import type { PersonRepositoryPort } from "../../domain/repositories/person.repository.port.js";
 

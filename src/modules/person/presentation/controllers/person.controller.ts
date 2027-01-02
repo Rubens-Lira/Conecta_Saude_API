@@ -7,10 +7,11 @@ import { UpdatePersonDto } from "../../application/dtos/update-person.dto.js";
 import { FindPersonByIdUseCase } from "../../application/use_cases/find-person-by-id.use_case.js";
 import { FindPersonByNumberUseCase } from "../../application/use_cases/find-person-by-number.use_case.js";
 import { ListPeopleUseCase } from "../../application/use_cases/list-people.use_case.js";
-import { ListPeopleQueryDto } from "../../application/dtos/list-person.query.dto.js";
-import { PeopleListResponseDto } from "../../application/dtos/people-list-response.dto.js";
-import { ApiCreatedResponse, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { ListPeopleQueryDto } from "../../application/dtos/list-people.query.dto.js";
+import { ListPeopleResponseDto } from "../../application/dtos/list-people-response.dto.js";
+import { ApiCreatedResponse, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiParam, ApiTags } from "@nestjs/swagger";
 import { ApiDomainErrorResponse } from "../../../../shared/exceptions/api-domain-reponse.error.js";
+import { ApiPaginationResponse } from "../../../../shared/http/dto/api-pagination-response.dto.js";
 
 @ApiTags('Person')
 @Controller('person')
@@ -31,13 +32,13 @@ export class PersonController {
     code: 'VALIDATION_ERROR',
     message: 'Invalid request payload',
     description: 'Erro de validação nos campos enviados',
-    detailsExample: { field: 'birthDate', reason: 'invalid_date' },
+    detailsExample: { field: 'birthDate', reason: 'invalid_date' }
   })
   @ApiDomainErrorResponse({
     status: 409,
     code: 'CONFLICT',
     message: 'Record already exists',
-    description: 'Conflito de unicidade no banco',
+    description: 'Conflito de unicidade no banco'
   })
   async create(@Body() dto: CreatePersonDto): Promise<PersonResponseDto> {
     const person = await this.createPersonUseCase.execute({
@@ -49,26 +50,46 @@ export class PersonController {
   }
 
   @Get(':id/id')
+  @ApiOperation({ summary: 'Encontra o usuário pelo ID' })
+  @ApiParam({
+    name: 'id',
+    description: 'Identificador único da pessoa (UUID)',
+    format: 'uuid',
+    example: 'f348633d-2e5e-41ed-83f9-4768f1030aab'
+  })
+  @ApiOkResponse({ description: 'Pessoas encontrada', type: PersonResponseDto })
+  @ApiNotFoundResponse({ description: 'Pessoa não encontrada' })
   async findById(@Param('id', ParseUUIDPipe) id: string): Promise<PersonResponseDto | null> {
     const person = await this.findPersonByIdUseCase.execute(id);
     return person ? PersonResponseDto.fromDomain(person) : null;
   }
 
   @Get(':id/number')
+  @ApiOperation({ summary: 'Encontra o usuário pelo número' })
+  @ApiParam({
+    name: 'number',
+    description: 'Número único da pessoa',
+    format: 'number',
+    example: '13'
+  })
+  @ApiOkResponse({ description: 'Pessoas encontrada', type: PersonResponseDto })
+  @ApiNotFoundResponse({ description: 'Pessoa não encontrada' })
   async findByNumber(@Param('number') number: number): Promise<PersonResponseDto | null> {
     const person = await this.findPersonByNumberUseCase.execute(number);
     return person ? PersonResponseDto.fromDomain(person) : null;
   }
 
   @Get('list')
-  async list(@Query() query: ListPeopleQueryDto): Promise<PeopleListResponseDto> {
+  @ApiOperation({ summary: 'Listar pessoas por filtro' })
+  @ApiPaginationResponse(PersonResponseDto, 'Pessoas encontradas de acordo com os filtros')
+  async list(@Query() query: ListPeopleQueryDto): Promise<ListPeopleResponseDto> {
     const result = await this.listPeopleUseCase.execute({
       page: query.page,
       limit: query.limit,
       name: query.name,
     });
 
-    return PeopleListResponseDto.fromApplication(result);
+    return ListPeopleResponseDto.fromApplication(result);
   }
 
   @Patch(':id/update')
