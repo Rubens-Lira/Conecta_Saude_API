@@ -12,6 +12,8 @@ export interface ListPeopleOutput {
   total: number;
   page: number;
   limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
 }
 
 export class ListPeopleUseCase {
@@ -29,6 +31,9 @@ export class ListPeopleUseCase {
       name: input.name?.trim() || undefined,
     });
 
-    return { items, total, page, limit };
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
+    const hasNextPage = page < totalPages;
+
+    return { items, total, page, limit, totalPages, hasNextPage };
   }
 }
